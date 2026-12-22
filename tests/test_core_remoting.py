@@ -12,6 +12,7 @@ from keri.app import habbing, organizing, oobiing
 from keri.core import eventing
 
 from locksmith.core import remoting
+from locksmith.core.receipting import LocksmithReceiptor
 
 
 class _FakeStore:
@@ -501,6 +502,21 @@ def test_introduce_watcher_observed_aid_wraps_delivery_failures(monkeypatch):
             observed_aid="AID_ACCOUNT",
             observed_oobis=["https://wit-1.example/oobi/AID_ACCOUNT/witness/WIT_1"],
         )
+
+
+def test_receiptor_catches_up_a_witness_added_by_rotation():
+    """KERIpy passes its scheduling tock to catchup, so the override must accept it."""
+    with habbing.openHby(name='catchup', temp=True, version=kering.Vrsn_2_0) as hby:
+        hab = hby.makeHab(name='controller')
+        witness = hby.makeHab(name='witness', transferable=False)
+        hby.psr.parse(ims=bytearray(witness.makeLocScheme(url='http://127.0.0.1:1', scheme='http')))
+        hab.rotate(adds=[witness.pre], toad=1)
+        receiptor = LocksmithReceiptor(hby=hby)
+        receiptor.wind(doing.Doist().tymen())
+        receipt = receiptor.receipt(hab.pre, tock=0.25)
+
+        assert next(receipt) == 0.25
+        receipt.close()
 
 
 def test_resolve_oobi_blocking_uses_sync_doer_when_qtask_is_missing(monkeypatch):

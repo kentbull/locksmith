@@ -21,7 +21,7 @@ class LocksmithReceiptor(agenting.Receiptor):
     before removing the client doer.
     """
 
-    def catchup(self, pre, wit):
+    def catchup(self, pre, wit, tock=0.0):
         if pre not in self.hby.prefixes:
             raise kering.MissingEntryError(f"{pre} not a valid AID")
 
@@ -36,7 +36,7 @@ class LocksmithReceiptor(agenting.Receiptor):
                 ims=hab.replay(pre=pre),
             )
             while len(client.responses) < sent:
-                yield self.tock
+                yield tock
 
             while client.responses:
                 client.respond()
