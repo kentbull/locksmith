@@ -1235,9 +1235,10 @@ class SendIpexDoer(credentialing.CredentialUpdateDoer):
                     raise TimeoutError('IPEX transport did not finish before its deadline')
                 yield self.tock
             for messenger in poster.messagers:
-                if isinstance(messenger, agenting.HTTPStreamMessenger):
-                    if messenger.rep is None or not 200 <= messenger.rep.status < 300:
-                        raise kering.ValidationError('IPEX transport request failed')
+                if isinstance(messenger, agenting.HTTPStreamMessenger) and messenger.failed:
+                    # Without a response, the transport error is the useful reason.
+                    reason = messenger.error if messenger.rep is None else 'IPEX transport request failed'
+                    raise kering.ValidationError(str(reason)) from messenger.error
             record.status = 'submitted'
             self.vault.db.outbox.pin((self.said,), record)
             self.vault.signals.emit_doer_event('Ipex', 'transport_submitted', {'said': self.said})

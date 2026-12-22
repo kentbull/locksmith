@@ -621,7 +621,7 @@ def ipex_mailbox(monkeypatch):
         # Bind an ephemeral port and hold it, so no other listener can claim it
         # between selection and use. hio resolves .ha on bind but leaves .eha at
         # the requested port, which accept validates against.
-        servant = tcp.Server(ha=('127.0.0.1', 0))
+        servant = tcp.Server(ha=('127.0.0.1', 0), tymeout=30.0)
         assert servant.reopen()
         servant.eha = servant.ha
         port = servant.ha[1]

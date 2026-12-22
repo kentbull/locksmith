@@ -1,5 +1,6 @@
 import asyncio
 import os
+import socket
 import threading
 from types import SimpleNamespace
 
@@ -243,6 +244,8 @@ def test_introduce_watcher_observed_aid_sends_kel_and_add_reply(monkeypatch):
             self.size = len(self.raw)
 
     class FakePoster:
+        messagers = []
+
         def __init__(self, *, hby, hab, recp, topic):
             _ = (hby, hab)
             sent.append(("init", recp, topic))
@@ -351,6 +354,8 @@ def test_introduce_watcher_observed_aid_skips_role_add_when_already_allowed(monk
             self.size = len(self.raw)
 
     class FakePoster:
+        messagers = []
+
         def __init__(self, *, hby, hab, recp, topic):
             _ = (hby, hab)
             sent.append(("init", recp, topic))
@@ -446,6 +451,8 @@ def test_introduce_watcher_observed_aid_skips_role_add_when_already_allowed(monk
 
 def test_introduce_watcher_observed_aid_wraps_delivery_failures(monkeypatch):
     class FakePoster:
+        messagers = []
+
         def __init__(self, *, hby, hab, recp, topic):
             _ = (hby, hab, recp, topic)
 
@@ -502,6 +509,42 @@ def test_introduce_watcher_observed_aid_wraps_delivery_failures(monkeypatch):
             observed_aid="AID_ACCOUNT",
             observed_oobis=["https://wit-1.example/oobi/AID_ACCOUNT/witness/WIT_1"],
         )
+
+
+def _unreachable_witness(hby):
+    """Return a habitat and an endpoint of hby whose published port refuses connections."""
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        port = listener.getsockname()[1]
+    hab = hby.makeHab(name='controller')
+    endpoint = hby.makeHab(name='endpoint', transferable=False)
+    hby.psr.parse(ims=bytearray(endpoint.makeLocScheme(url=f'http://127.0.0.1:{port}', scheme='http')))
+    hby.psr.parse(ims=bytearray(endpoint.makeEndRole(eid=endpoint.pre, role='controller')))
+    return hab, endpoint
+
+
+def test_introduce_watcher_observed_aid_reports_unreachable_watcher():
+    with habbing.openHby(name='introduce', temp=True, version=kering.Vrsn_2_0) as hby:
+        hab, watcher = _unreachable_witness(hby)
+        app = SimpleNamespace(vault=SimpleNamespace(hby=hby))
+
+        with pytest.raises(ValueError, match=f'Delivery to {watcher.pre} failed'):
+            remoting.introduce_watcher_observed_aid(
+                app, hab=hab, watcher_eid=watcher.pre, observed_aid=hab.pre,
+                observed_oobis=['http://127.0.0.1:1/oobi'], timeout_seconds=0.5)
+
+
+def test_set_role_reports_unreachable_remote():
+    with habbing.openHby(name='set-role', temp=True, version=kering.Vrsn_2_0) as hby:
+        hab, remote = _unreachable_witness(hby)
+        events = []
+        bridge = SimpleNamespace(emit_doer_event=lambda **event: events.append(event['event_type']))
+        app = SimpleNamespace(vault=SimpleNamespace(hby=hby))
+        doer = remoting.SetRoleDoer(app, hab.pre, remote.pre, 'mailbox', signal_bridge=bridge)
+
+        doing.Doist(doers=[doer], tock=0.03125, limit=40.0).do()  # past the 30 s connection deadline
+
+        assert events == ['set_role_failed']
 
 
 def test_receiptor_catches_up_a_witness_added_by_rotation():

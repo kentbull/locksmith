@@ -931,9 +931,10 @@ class _Delivery(doing.DoDoer):
                 yield self.tock
             check()
             for messenger in poster.messagers:
-                if isinstance(messenger, agenting.HTTPStreamMessenger):
-                    if messenger.rep is None or not 200 <= messenger.rep.status < 300:
-                        raise kering.ValidationError('Auxiliary transport request failed')
+                if isinstance(messenger, agenting.HTTPStreamMessenger) and messenger.failed:
+                    # Without a response, the transport error is the useful reason.
+                    reason = messenger.error if messenger.rep is None else 'Auxiliary transport request failed'
+                    raise kering.ValidationError(str(reason)) from messenger.error
             if isinstance(message, SerderKERI) and message.route == '/ipex/grant':
                 operation.submitted = True
                 if operation.phase == 'sending':

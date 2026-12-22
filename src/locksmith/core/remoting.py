@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 from hio.base import doing
 from keri import help, kering
-from keri.app import organizing, forwarding, oobiing
+from keri.app import agenting, organizing, forwarding, oobiing
 from keri.app.habbing import GroupHab
 from keri.app.tocking import resolveTocks
 from keri.core import exchange, parsing, serdering
@@ -34,6 +34,18 @@ def message_version(ims: bytes | bytearray) -> kering.Versionage:
         return kering.smell(ims).pvrsn
 
     return kering.Vrsn_2_0
+
+
+def raise_failed_delivery(postman: StreamPoster) -> None:
+    """Raise ValidationError unless each HTTP request of a delivery succeeded.
+
+    Call it after the delivery has ended. A messenger does not raise: it keeps
+    the cause in ``.error``, and has no response if its caller stopped waiting.
+    """
+    for messenger in postman.messagers:
+        if isinstance(messenger, agenting.HTTPStreamMessenger) and (messenger.failed or messenger.rep is None):
+            reason = messenger.error or 'no response before the deadline'
+            raise kering.ValidationError(f"Delivery to {messenger.wit} failed: {reason}") from messenger.error
 
 
 def identifier_introduction(hab) -> bytes:
@@ -262,6 +274,7 @@ def introduce_watcher_observed_aid(
     doer = doing.DoDoer(doers=postman.deliver())
     try:
         doing.Doist(tock=0.03125, real=True).do(doers=[doer], limit=timeout_seconds)
+        raise_failed_delivery(postman)
     except Exception as exc:
         raise ValueError(f"Failed introducing observed AID {observed_aid} to watcher {watcher_eid}: {exc}") from exc
 
@@ -1013,6 +1026,7 @@ class ChallengeVerificationDoer(doing.DoDoer):
 
             while not doer.done:
                 yield self.tock
+            raise_failed_delivery(postman)
 
             logger.info(f"Challenge response sent to {self.remote_id_pre}")
 
@@ -1167,6 +1181,7 @@ class SetRoleDoer(doing.DoDoer):
 
             while not doer.done:
                 yield self.tock
+            raise_failed_delivery(postman)
 
             logger.info(f"Role '{self.role}' set for remote ID {self.remote_id_pre}")
 
